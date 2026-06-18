@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestor de Inventario Inteligente</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Estilos personalizados para la tabla y scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a8a8a8; }
+        
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none; margin: 0;
+        }
+        input[type="number"] { -moz-appearance: textfield; }
+
+        .table-input {
+            width: 100%;
+            background: transparent;
+            border: 1px solid transparent;
+            padding: 4px;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+        .table-input:focus {
+            background: white;
+            border-color: #3b82f6;
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+        }
+        .table-input:hover:not(:focus) { background: rgba(255,255,255,0.5); border-color: #e5e7eb; }
+        
+        .indicator-dot {
+            height: 10px; width: 10px; border-radius: 50%; display: inline-block; margin-left: 4px;
+        }
+        .dot-green { background-color: #22c55e; box-shadow: 0 0 4px #22c55e; }
+        .dot-red { background-color: #ef4444; box-shadow: 0 0 4px #ef4444; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans min-h-screen">
+
+    <div class="container mx-auto px-4 py-8 max-w-7xl">
+        
+        <!-- Encabezado -->
+        <header class="mb-8 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-gray-900 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>
+                    Inventario Inteligente
+                </h1>
+                <p class="text-sm text-gray-500 mt-1">Gestión rápida con autoguardado y cálculos automáticos.</p>
+            </div>
+            <div class="flex gap-4 text-sm bg-white p-3 rounded-lg shadow-sm border border-gray-200">
+                <div class="text-center px-4 border-r">
+                    <span class="block text-gray-400">Total Productos</span>
+                    <strong id="stat-total-items" class="text-lg text-gray-700">0</strong>
+                </div>
+                <div class="text-center px-4">
+                    <span class="block text-gray-400">Valor Inventario</span>
+                    <strong id="stat-total-value" class="text-lg text-blue-600">$0.00</strong>
+                </div>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+            
+            <!-- Formulario Manual -->
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 lg:col-span-2">
+                <h2 class="text-lg font-semibold mb-4 text-gray-700 border-b pb-2">Ingreso Manual de Producto</h2>
+                <form id="manual-form" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="md:col-span-1">
+                        <label class="block text-xs font-medium text-gray-600 mb-1">Proveedor</label>
+                        <input type="text" id="m-provider" required class="w-full border border-gray-300 rounded-md p-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-medium text-gray-600 mb-1">Nombre del Producto</label>
+                        <input type="text" id="m-product" required class="w-full border border-gray-300 rounded-md p-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-1">Unidades (por bulto)</label>
+                        <input type="number" id="m-units" required min="1" step="any" class="w-full border border-gray-300 rounded-md p-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-1">Costo Bulto/Caja ($)</label>
+                        <input type="number" id="m-bulk-cost" required min="0" step="any" class="w-full border border-gray-300 rounded-md p-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-1">Ganancia (Ej: 0.3 o 30)</label>
+                        <input type="number" id="m-margin" required step="any" class="w-full border border-gray-300 rounded-md p-2 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="0.3">
+                    </div>
+                    <div class="md:col-span-3 flex justify-end mt-2">
+                        <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-6 rounded-md transition-colors text-sm">
+                            Agregar al Inventario
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Zona de Pegado de Excel -->
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+                <h2 class="text-lg font-semibold mb-2 text-gray-700 border-b pb-2">Pegar desde Excel</h2>
+                <p class="text-xs text-gray-500 mb-3">Pega aquí las columnas en este orden:<br><b>Proveedor | Producto | Unidades | Costo Bulto | Ganancia</b></p>
+                <textarea id="excel-paste-area" class="w-full h-32 border-2 border-dashed border-gray-300 rounded-md p-3 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none resize-none" placeholder="Haz clic aquí y presiona Ctrl+V para pegar tus tablas de Excel..."></textarea>
+                <div id="paste-feedback" class="text-xs text-green-600 mt-2 font-medium hidden">¡Productos importados correctamente!</div>
+            </div>
+        </div>
+
+        <!-- Barra de Herramientas -->
+        <div class="flex flex-col md:flex-row justify-between items-center bg-white p-4 rounded-t-xl shadow-sm border border-gray-200 border-b-0 gap-4">
+            <div class="relative w-full md:w-1/3">
+                <svg xmlns="http://www.w3.org/2000/svg" class="absolute left-3 top-2.5 h-4 w-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+                <input type="text" id="search-input" placeholder="Buscar por producto o proveedor..." class="w-full pl-9 pr-4 py-2 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            </div>
+            
+            <div class="flex gap-2 w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
+                <button id="btn-copy" class="flex items-center gap-1 bg-gray-100 hover:bg-gray-200 text-gray-700 py-1.5 px-3 rounded text-sm transition-colors border border-gray-300">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" /></svg>
+                    Copiar Selección
+                </button>
+                <button id="btn-delete" class="flex items-center gap-1 bg-red-50 hover:bg-red-100 text-red-600 py-1.5 px-3 rounded text-sm transition-colors border border-red-200">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                    Borrar Selección
+                </button>
+                <button id="btn-clear-all" class="flex items-center gap-1 bg-red-600 hover:bg-red-700 text-white py-1.5 px-3 rounded text-sm transition-colors shadow-sm">
+                    Vaciar Inventario
+                </button>
+            </div>
+        </div>
+
+        <!-- Tabla de Inventario -->
+        <div class="bg-white shadow-sm border border-gray-200 rounded-b-xl overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[1000px]">
+                <thead>
+                    <tr class="bg-gray-100 text-gray-600 text-xs uppercase tracking-wider border-b border-gray-200">
+                        <th class="p-3 w-10 text-center">
+                            <input type="checkbox" id="select-all" class="rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer">
+                        </th>
+                        <th class="p-3 w-32">Proveedor</th>
+                        <th class="p-3">Producto</th>
+                        <th class="p-3 w-20 text-center">Unidades</th>
+                        <th class="p-3 w-28 text-right">Costo Bulto</th>
+                        <th class="p-3 w-24 text-center">Ganancia %</th>
+                        <th class="p-3 w-28 text-right bg-blue-50/50">Costo Unit.</th>
+                        <th class="p-3 w-28 text-right bg-green-50/50">Venta Unit.</th>
+                        <th class="p-3 w-28 text-right text-green-700">Ganancia Unit.</th>
+                    </tr>
+                </thead>
+                <tbody id="inventory-body" class="text-sm divide-y divide-gray-100">
+                    <!-- Filas generadas por JS -->
+                </tbody>
+            </table>
+            
+            <div id="empty-state" class="hidden flex flex-col items-center justify-center p-12 text-gray-400">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mb-4 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" /></svg>
+                <p class="text-lg font-medium text-gray-500">El inventario está vacío</p>
+                <p class="text-sm mt-1">Agrega productos manualmente o pégalos desde Excel.</p>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- ESTADO DE LA APLICACIÓN ---
+        let inventory = [];
+        let selectedIds = new Set();
+        let searchTerm = '';
+
+        // --- INICIALIZACIÓN ---
+        document.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            setupEventListeners();
+            renderTable();
+        });
+
+        // --- LÓGICA DE MATEMÁTICAS ---
+        function calculateItem(item) {
+            // Asegurar que los valores sean números
+            let units = parseFloat(item.units) || 1;
+            let bulkCost = parseFloat(item.bulkCost) || 0;
+            
+            // Manejo inteligente de la ganancia (0.3 o 30 lo convierte en 0.3)
+            let rawMargin = String(item.margin).replace('%', '').replace(',', '.');
+            let margin = parseFloat(rawMargin) || 0;
+            if (margin > 1) { margin = margin / 100; } // Si escriben 30, lo hace 0.3
+
+            let unitCost = bulkCost / units;
+            // Formula estándar: Precio = Costo * (1 + Ganancia)
+            let salePrice = unitCost * (1 + margin);
+            let unitProfit = salePrice - unitCost;
+
+            return {
+                ...item,
+                units, bulkCost, margin, unitCost, salePrice, unitProfit
+            };
+        }
+
+        // Si el usuario edita directamente el precio de venta, ajustamos el porcentaje de ganancia
+        function calculateMarginFromSalePrice(item, newSalePrice) {
+            let unitCost = item.unitCost || (item.bulkCost / item.units);
+            if (unitCost === 0) return item;
+
+            // Despejando: margin = (salePrice / unitCost) - 1
+            let newMargin = (newSalePrice / unitCost) - 1;
+            item.margin = newMargin;
+            return calculateItem(item); // Recalcular todo para asegurar precisión
+        }
+
+        // --- PERSISTENCIA (LOCALSTORAGE) ---
+        function saveData() {
+            localStorage.setItem('inventarioTienda', JSON.stringify(inventory));
+            updateStats();
+        }
+
+        function loadData() {
+            const data = localStorage.getItem('inventarioTienda');
+            if (data) {
+                try {
+                    inventory = JSON.parse(data);
+                } catch(e) { inventory = []; }
+            }
+        }
+
+        // --- EVENT LISTENERS ---
+        function setupEventListeners() {
+            // Formulario Manual
+            document.getElementById('manual-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const newItem = {
+                    id: Date.now().toString(),
+                    provider: document.getElementById('m-provider').value,
+                    productName: document.getElementById('m-product').value,
+                    units: document.getElementById('m-units').value,
+                    bulkCost: document.getElementById('m-bulk-cost').value,
+                    margin: document.getElementById('m-margin').value,
+                    priceTrend: 'none'
+                };
+                
+                inventory.unshift(calculateItem(newItem));
+                saveData();
+                renderTable();
+                e.target.reset();
+            });
+
+            // Pegado de Excel
+            document.getElementById('excel-paste-area').addEventListener('paste', handleExcelPaste);
+
+            // Búsqueda
+            document.getElementById('search-input').addEventListener('input', (e) => {
+                searchTerm = e.target.value.toLowerCase();
+                renderTable();
+            });
+
+            // Seleccionar Todos
+            document.getElementById('select-all').addEventListener('change', (e) => {
+                const isChecked = e.target.checked;
+                const filteredItems = getFilteredInventory();
+                
+                if (isChecked) {
+                    filteredItems.forEach(item => selectedIds.add(item.id));
+                } else {
+                    selectedIds.clear();
+                }
+                renderTable();
+            });
+
+            // Borrar Selección
+            document.getElementById('btn-delete').addEventListener('click', () => {
+                if (selectedIds.size === 0) return alert('Selecciona productos para borrar.');
+                if (confirm(`¿Estás seguro de borrar ${selectedIds.size} productos?`)) {
+                    inventory = inventory.filter(item => !selectedIds.has(item.id));
+                    selectedIds.clear();
+                    document.getElementById('select-all').checked = false;
+                    saveData();
+                    renderTable();
+                }
+            });
+
+            // Copiar Selección (Para pegar en Excel)
+            document.getElementById('btn-copy').addEventListener('click', () => {
+                if (selectedIds.size === 0) return alert('Selecciona productos para copiar.');
+                const itemsToCopy = inventory.filter(item => selectedIds.has(item.id));
+                
+                // Formato TSV (Tab-Separated Values) compatible con Excel
+                let tsv = "Proveedor\tProducto\tUnidades\tCosto Bulto\tGanancia (%)\tCosto Unitario\tPrecio Venta\tGanancia Unitaria\n";
+                itemsToCopy.forEach(item => {
+                    tsv += `${item.provider}\t${item.productName}\t${item.units}\t${item.bulkCost}\t${(item.margin * 100).toFixed(1)}%\t${item.unitCost.toFixed(2)}\t${item.salePrice.toFixed(2)}\t${item.unitProfit.toFixed(2)}\n`;
+                });
+
+                navigator.clipboard.writeText(tsv).then(() => {
+                    alert('¡Copiado al portapapeles! Puedes pegarlo en Excel.');
+                }).catch(() => {
+                    // Fallback para entornos que no soportan navigator.clipboard
+                    document.execCommand('copy');
+                    alert('Intento de copiado realizado.');
+                });
+            });
+
+            // Vaciar Todo
+            document.getElementById('btn-clear-all').addEventListener('click', () => {
+                if (inventory.length === 0) return;
+                if (confirm('⚠️ ¿Estás COMPLETAMENTE SEGURO de borrar TODO el inventario? Esta acción no se puede deshacer.')) {
+                    inventory = [];
+                    selectedIds.clear();
+                    document.getElementById('select-all').checked = false;
+                    saveData();
+                    renderTable();
+                }
+            });
+        }
+
+        // --- LÓGICA DE PEGADO DE EXCEL (SOLUCIÓN AL PROBLEMA DEL USUARIO) ---
+        function handleExcelPaste(e) {
+            e.preventDefault();
+            const clipboardData = e.clipboardData || window.clipboardData;
+            const pastedText = clipboardData.getData('Text');
+            
+            // Separar por saltos de línea (filas)
+            const rows = pastedText.split(/\r?\n/);
+            let addedCount = 0;
+
+            rows.forEach(row => {
+                // AQUÍ ESTÁ LA MAGIA: Si la fila está vacía, simplemente pasa a la siguiente. NO SE DETIENE.
+                if (row.trim() === '') return;
+
+                const cols = row.split('\t');
+                
+                // Validar que al menos tenga Producto o Proveedor
+                if (cols.length >= 2) {
+                    let newItem = {
+                        id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString() + Math.random().toString(36).substring(2),
+                        provider: cols[0]?.trim() || 'Sin Proveedor',
+                        productName: cols[1]?.trim() || 'Producto Desconocido',
+                        units: cols[2] ? parseFloat(cols[2].replace(',', '.')) : 1,
+                        bulkCost: cols[3] ? parseFloat(cols[3].replace(',', '.')) : 0,
+                        margin: cols[4] ? parseFloat(cols[4].replace(',', '.')) : 0,
+                        priceTrend: 'none' // 'up', 'down', 'none'
+                    };
+                    
+                    inventory.push(calculateItem(newItem));
+                    addedCount++;
+                }
+            });
+
+            if (addedCount > 0) {
+                saveData();
+                renderTable();
+                
+                // Mostrar feedback
+                const feedback = document.getElementById('paste-feedback');
+                feedback.innerText = `¡Se importaron ${addedCount} productos con éxito!`;
+                feedback.classList.remove('hidden');
+                setTimeout(() => feedback.classList.add('hidden'), 4000);
+            }
+            
+            e.target.value = ''; // Limpiar el textarea
+        }
+
+        // --- RENDERIZADO Y EDICIÓN EN LÍNEA ---
+        function getFilteredInventory() {
+            if (!searchTerm) return inventory;
+            return inventory.filter(item => 
+                item.productName.toLowerCase().includes(searchTerm) || 
+                item.provider.toLowerCase().includes(searchTerm)
+            );
+        }
+
+        function formatMoney(amount) {
+            return '$' + parseFloat(amount).toFixed(2).replace(/\d(?=(\d{3})+\.)/g, '$&,');
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('inventory-body');
+            const emptyState = document.getElementById('empty-state');
+            const filteredItems = getFilteredInventory();
+
+            tbody.innerHTML = '';
+
+            if (filteredItems.length === 0) {
+                emptyState.classList.remove('hidden');
+                document.getElementById('select-all').disabled = true;
+            } else {
+                emptyState.classList.add('hidden');
+                document.getElementById('select-all').disabled = false;
+
+                filteredItems.forEach(item => {
+                    const tr = document.createElement('tr');
+                    tr.className = `hover:bg-blue-50 transition-colors ${selectedIds.has(item.id) ? 'bg-blue-50' : 'bg-white'}`;
+                    
+                    // Lógica del punto indicador (Verde si bajó, Rojo si subió)
+                    let trendDot = '';
+                    if (item.priceTrend === 'down') trendDot = '<span class="indicator-dot dot-green" title="El precio bajó"></span>';
+                    else if (item.priceTrend === 'up') trendDot = '<span class="indicator-dot dot-red" title="El precio subió"></span>';
+
+                    tr.innerHTML = `
+                        <td class="p-3 text-center border-b border-gray-100">
+                            <input type="checkbox" class="row-checkbox rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer" data-id="${item.id}" ${selectedIds.has(item.id) ? 'checked' : ''}>
+                        </td>
+                        <td class="p-3 border-b border-gray-100">
+                            <input type="text" class="table-input provider-input font-medium text-gray-700" data-id="${item.id}" value="${item.provider}">
+                        </td>
+                        <td class="p-3 border-b border-gray-100">
+                            <input type="text" class="table-input product-input font-medium text-gray-900" data-id="${item.id}" value="${item.productName}">
+                        </td>
+                        <td class="p-3 border-b border-gray-100 text-center">
+                            <input type="number" class="table-input units-input text-center" data-id="${item.id}" value="${item.units}">
+                        </td>
+                        <td class="p-3 border-b border-gray-100 text-right">
+                            <input type="number" step="any" class="table-input bulk-cost-input text-right font-medium" data-id="${item.id}" value="${item.bulkCost}">
+                        </td>
+                        <td class="p-3 border-b border-gray-100 text-center text-blue-600">
+                            <input type="number" step="any" class="table-input margin-input text-center font-bold" data-id="${item.id}" value="${(item.margin * 100).toFixed(1)}">
+                            <span class="text-xs">%</span>
+                        </td>
+                        <td class="p-3 border-b border-gray-100 text-right bg-blue-50/30 text-gray-500">
+                            ${formatMoney(item.unitCost)}
+                        </td>
+                        <td class="p-3 border-b border-gray-100 text-right bg-green-50/30 font-bold text-gray-800 flex justify-end items-center">
+                            <input type="number" step="any" class="table-input sale-price-input text-right font-bold w-20" data-id="${item.id}" value="${item.salePrice.toFixed(2)}">
+                            ${trendDot}
+                        </td>
+                        <td class="p-3 border-b border-gray-100 text-right text-green-600 font-medium">
+                            ${formatMoney(item.unitProfit)}
+                        </td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+                attachRowEventListeners();
+            }
+            updateStats();
+        }
+
+        // Escuchar cambios en los inputs dentro de la tabla (Edición en línea)
+        function attachRowEventListeners() {
+            // Checkboxes individuales
+            document.querySelectorAll('.row-checkbox').forEach(cb => {
+                cb.addEventListener('change', (e) => {
+                    const id = e.target.dataset.id;
+                    if (e.target.checked) selectedIds.add(id);
+                    else selectedIds.delete(id);
+                    renderTable(); // Re-render para cambiar el color de fondo
+                });
+            });
+
+            // Manejador genérico para actualizaciones
+            const handleUpdate = (e, field) => {
+                const id = e.target.dataset.id;
+                const newValue = e.target.value;
+                const itemIndex = inventory.findIndex(i => i.id === id);
+                if (itemIndex === -1) return;
+
+                let item = inventory[itemIndex];
+                let oldSalePrice = item.salePrice;
+
+                // Actualizar el campo correspondiente
+                if (field === 'provider') item.provider = newValue;
+                if (field === 'productName') item.productName = newValue;
+                if (field === 'units') item.units = newValue;
+                if (field === 'bulkCost') item.bulkCost = newValue;
+                if (field === 'margin') item.margin = parseFloat(newValue) / 100; // La vista muestra 30%, guardamos 0.3
+                
+                // Si modifican cualquier cosa que afecte la matemática (excepto precio de venta directo)
+                if (['units', 'bulkCost', 'margin'].includes(field)) {
+                    inventory[itemIndex] = calculateItem(item);
+                }
+
+                // SI MODIFICAN EL PRECIO DE VENTA MANUALMENTE (Recalcular ganancia hacia atrás)
+                if (field === 'salePrice') {
+                    const newSalePrice = parseFloat(newValue) || 0;
+                    inventory[itemIndex] = calculateMarginFromSalePrice(item, newSalePrice);
+                }
+
+                // Lógica de Punto Verde/Rojo (Comparar precio viejo con nuevo precio calculado)
+                let newCalculatedPrice = inventory[itemIndex].salePrice;
+                // Usamos toFixed para evitar problemas de redondeo de decimales infinitos
+                if (newCalculatedPrice.toFixed(2) < oldSalePrice.toFixed(2)) {
+                    inventory[itemIndex].priceTrend = 'down'; // Bajó: Verde
+                } else if (newCalculatedPrice.toFixed(2) > oldSalePrice.toFixed(2)) {
+                    inventory[itemIndex].priceTrend = 'up'; // Subió: Rojo
+                } else {
+                    inventory[itemIndex].priceTrend = 'none';
+                }
+
+                saveData();
+                renderTable(); // Re-renderizar para actualizar cálculos visuales
+            };
+
+            // Asignar eventos de 'change' (cuando el usuario termina de escribir y da click fuera o Enter)
+            document.querySelectorAll('.provider-input').forEach(input => input.addEventListener('change', e => handleUpdate(e, 'provider')));
+            document.querySelectorAll('.product-input').forEach(input => input.addEventListener('change', e => handleUpdate(e, 'productName')));
+            document.querySelectorAll('.units-input').forEach(input => input.addEventListener('change', e => handleUpdate(e, 'units')));
+            document.querySelectorAll('.bulk-cost-input').forEach(input => input.addEventListener('change', e => handleUpdate(e, 'bulkCost')));
+            document.querySelectorAll('.margin-input').forEach(input => input.addEventListener('change', e => handleUpdate(e, 'margin')));
+            document.querySelectorAll('.sale-price-input').forEach(input => input.addEventListener('change', e => handleUpdate(e, 'salePrice')));
+        }
+
+        // --- ESTADÍSTICAS GLOBALES ---
+        function updateStats() {
+            document.getElementById('stat-total-items').innerText = inventory.length;
+            
+            // Valor total del inventario (Suma de Costos de Bulto)
+            const totalValue = inventory.reduce((sum, item) => sum + (item.bulkCost || 0), 0);
+            document.getElementById('stat-total-value').innerText = formatMoney(totalValue);
+        }
+
+    </script>
+</body>
+</html>
